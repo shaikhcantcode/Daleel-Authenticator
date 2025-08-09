@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Riwayah & Dalalah Classifier</title>
+<style>
+  :root{--bg:#ffffff;--card:#ffffff;--muted:#6b7280;--accent:#0b74de;--good:#107A33;--warn:#B36B00}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#f3f4f6;margin:0;padding:18px;color:#111}
+  .card{max-width:720px;margin:12px auto;padding:18px;border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(2,6,23,0.06)}
+  h1{font-size:18px;margin:0 0 8px}
+  label{display:block;margin-top:12px;font-weight:600;color:#111}
+  select, button, input[type="number"]{width:100%;padding:10px;margin-top:8px;border-radius:8px;border:1px solid #e5e7eb;font-size:15px}
+  button{background:var(--accent);color:#fff;border:none;cursor:pointer}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  .note{background:#ecfdf5;border-left:4px solid var(--good);padding:10px;border-radius:6px;color:#064e3b;margin-top:10px}
+  .result{margin-top:16px;padding:14px;border-radius:10px;background:#fff;border:1px solid #eef2ff}
+  .example{margin-top:10px;padding:10px;border-radius:8px;background:#f0f9ff;border-left:4px solid var(--accent);color:#063447}
+  .badge-qati{color:var(--good);font-weight:700}
+  .badge-zanni{color:var(--warn);font-weight:700}
+  @media (min-width:720px){body{padding:28px} .card{padding:22px}}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Riwayah & Dalalah — Quick Classifier</h1>
+    <p class="hint">Pick the text source, answer the short questions, then tap <strong>Classify</strong>. Examples are shown after the result.</p>
+
+    <label for="source">Source</label>
+    <select id="source" onchange="onSourceChange()">
+      <option value="">-- Select source --</option>
+      <option value="quran">Quran</option>
+      <option value="sunnah">Sunnah (Hadith)</option>
+    </select>
+
+    <div id="quranNote" class="note" style="display:none;">
+      <strong>Note:</strong> In the Qur'an, <span class="badge-qati">Riwayah is always Qat'i</span> — mass transmission (tawatur) makes Zanni Riwayah not applicable.
+    </div>
+
+    <div id="sunnahQ" style="display:none">
+      <label for="narrators">Does the hadith have more than 5 narrators?</label>
+      <select id="narrators">
+        <option value="">-- Select --</option>
+        <option value="yes">Yes — more than 5 narrators</option>
+        <option value="no">No — five or fewer narrators</option>
+      </select>
+      <div class="hint">If &gt;5 narrators → Mutawatir (Qat'i). If ≤5 → Ahad (Zanni).</div>
+    </div>
+
+    <label for="dalalah">Does the text/verse have only one clear meaning?</label>
+    <select id="dalalah">
+      <option value="">-- Select --</option>
+      <option value="yes">Yes — one clear meaning</option>
+      <option value="no">No — multiple possible meanings</option>
+    </select>
+
+    <button onclick="classify()">Classify</button>
+
+    <div id="output" class="result" style="display:none;"></div>
+  </div>
+
+<script>
+  function onSourceChange(){
+    const s = document.getElementById('source').value;
+    document.getElementById('quranNote').style.display = s === 'quran' ? 'block' : 'none';
+    document.getElementById('sunnahQ').style.display = s === 'sunnah' ? 'block' : 'none';
+    // keep result hidden when changing
+    document.getElementById('output').style.display = 'none';
+  }
+
+  function classify(){
+    const source = document.getElementById('source').value;
+    const narrators = document.getElementById('narrators').value;
+    const dalalahSelected = document.getElementById('dalalah').value;
+
+    if(!source){
+      alert('Please select a source (Quran or Sunnah).');
+      return;
+    }
+    if(source === 'sunnah' && !narrators){
+      alert('Please answer the narrators question for Sunnah.');
+      return;
+    }
+    if(!dalalahSelected){
+      alert('Please answer whether the text has a single clear meaning.');
+      return;
+    }
+
+    let riwayahStatus = '';
+    let riwayahNote = '';
+    let riwayahExample = '';
+
+    if(source === 'quran'){
+      riwayahStatus = "Qat'i";
+      riwayahNote = 'All Qur\'anic verses are Qat\'i in Riwayah (mass transmission).';
+      riwayahExample = 'Every verse was transmitted generation by generation by the whole Ummah.';
+    } else {
+      if(narrators === 'yes'){
+        riwayahStatus = "Qat'i";
+        riwayahNote = 'Mutawatir Hadith (many narrators)';
+        riwayahExample = 'Mutawatir Hadith: narrated by many reliable narrators from diverse places.';
+      } else {
+        riwayahStatus = "Zanni";
+        riwayahNote = 'Ahad Hadith (few narrators)';
+        riwayahExample = 'Ahad Hadith: narrated by fewer reporters; generally authentic but less certain.';
+      }
+    }
+
+    const dalalahStatus = dalalahSelected === 'yes' ? "Qat'i" : "Zanni";
+    let dalalahExample = '';
+    if(source === 'quran'){
+      dalalahExample = dalalahStatus === "Qat'i"
+        ? '"Your share is half" (An-Nisa 12) - fixed meaning.'
+        : '"la mastum" (Al-Ma\'idah 6) - could mean "touched" or "had sexual relations".';
+    } else {
+      if(dalalahStatus === "Qat'i" && riwayahNote.startsWith('Mutawatir')){
+        dalalahExample = 'Example (Mutawatir): "Whoever lies about me deliberately, let him take his seat in Hellfire."';
+      } else if(dalalahStatus === "Qat'i" && riwayahNote.startsWith('Ahad')){
+        dalalahExample = 'Example (Ahad): Hadith on fasting 6 days in Shawwal - shows permissibility (except Eid).';
+      } else if(dalalahStatus === "Zanni" && riwayahNote.startsWith('Mutawatir')){
+        dalalahExample = 'Example (Mutawatir): Prophet\'s different ways of removing Ihram - multiple valid methods.';
+      } else {
+        dalalahExample = 'Example (Ahad): Fasting 6 days in Shawwal - unclear whether consecutive or scattered.';
+      }
+    }
+
+    const overallStatus = (riwayahStatus === "Qat'i" && dalalahStatus === "Qat'i") ? "Qat'i Daleel" : "Zanni Daleel";
+    const note = overallStatus === "Qat'i Daleel"
+      ? "Can be used for Matters of ʿAqīdah (beliefs) and the acceptance of a legislative source."
+      : "Cannot be used for matters of Aqidah and acceptance of a legislative source, but Fiqh rulings can be derived from this daleel.";
+
+    // build output (examples shown after overall result)
+    const out = document.getElementById('output');
+    out.style.display = 'block';
+    out.innerHTML = `
+      <h3>Classification Result</h3>
+      <p><strong>Source:</strong> ${capitalize(source)}</p>
+      <p><strong>Riwayah:</strong> <span class="${riwayahStatus === "Qat'i" ? 'badge-qati' : 'badge-zanni'}">${riwayahStatus}</span> ${source === 'sunnah' ? '(' + riwayahNote + ')' : ''}</p>
+      <p><strong>Dalalah:</strong> <span class="${dalalahStatus === "Qat'i" ? 'badge-qati' : 'badge-zanni'}">${dalalahStatus}</span></p>
+      <p><strong>Overall:</strong> ${overallStatus}</p>
+      <p><em>${note}</em></p>
+      <div class="example"><strong>Riwayah Example:</strong> ${riwayahExample}</div>
+      <div class="example"><strong>Dalalah Example:</strong> ${dalalahExample}</div>
+    `;
+  }
+
+  function capitalize(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+</script>
+</body>
+</html>
